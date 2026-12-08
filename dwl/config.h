@@ -49,7 +49,7 @@ static const Rule rules[] = {
 static const Layout layouts[] = {
 	/* symbol     arrange function */
 	{ "[]=",      tile },
-    /* { "[D]",      deckMode }, */
+    { "[D]",      deckMode },
 	{ "[M]",      monocle },
 	/* { "><>",      NULL },    /1* no layout function means floating behavior *1/ */
 };
@@ -160,12 +160,12 @@ static const Key keys[] = {
     { MODKEY,                    XKB_KEY_c,           spawn,            {.v = screenshotGaticon} },
 	{ MODKEY,                    XKB_KEY_Right,           focusstack,       {.i = +1} },
 	{ MODKEY,                    XKB_KEY_Left,           focusstack,       {.i = -1} },
-    /* { MODKEY|WLR_MODIFIER_CTRL, XKB_KEY_Right,       movestack,        {.i = +1} }, */
-    /* { MODKEY|WLR_MODIFIER_CTRL, XKB_KEY_Left,        movestack,        {.i = -1} }, */
-    /* { MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_Down,        moveresizekb,     {.v = "0x 0y 0w 25h"} }, */
-    /* { MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_Up,          moveresizekb,     {.v = "0x 0y 0w -25h"}}, */
-    /* { MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_Right,       moveresizekb,     {.v = "0x 0y 25w 0h"}}, */
-    /* { MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_Left,        moveresizekb,     {.v = "0x 0y -25w 0h"}}, */
+    { MODKEY|WLR_MODIFIER_CTRL, XKB_KEY_Right,       movestack,        {.i = +1} },
+    { MODKEY|WLR_MODIFIER_CTRL, XKB_KEY_Left,        movestack,        {.i = -1} },
+    { MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_Down,        moveresizekb,     {.v = "0x 0y 0w 25h"} },
+    { MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_Up,          moveresizekb,     {.v = "0x 0y 0w -25h"}},
+    { MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_Right,       moveresizekb,     {.v = "0x 0y 25w 0h"}},
+    { MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_Left,        moveresizekb,     {.v = "0x 0y -25w 0h"}},
 	{ MODKEY,                    XKB_KEY_h,           setmfact,         {.f = -0.05f} },
 	{ MODKEY,                    XKB_KEY_l,           setmfact,         {.f = +0.05f} },
 	{ MODKEY,                    XKB_KEY_Return,      zoom,             {0} },

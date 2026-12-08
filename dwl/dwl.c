@@ -17,6 +17,7 @@
 #include <time.h>
 #include <unistd.h>
 #include <wayland-server-core.h>
+#include <wayland-util.h>
 #include <wlr/backend.h>
 #include <wlr/backend/libinput.h>
 #include <wlr/render/allocator.h>
@@ -341,6 +342,7 @@ static void destroynotify(struct wl_listener *listener, void *data);
 static void destroypointerconstraint(struct wl_listener *listener, void *data);
 static void destroysessionlock(struct wl_listener *listener, void *data);
 static void destroykeyboardgroup(struct wl_listener *listener, void *data);
+static void deckMode(Monitor *m);
 static Monitor *dirtomon(enum wlr_direction dir);
 static void drawbar(Monitor *m);
 static void drawbars(void);
@@ -425,6 +427,9 @@ static Monitor *xytomon(double x, double y);
 static void xytonode(double x, double y, struct wlr_surface **psurface,
 		Client **pc, LayerSurface **pl, double *nx, double *ny);
 static void zoom(const Arg *arg);
+static void movestack(const Arg *arg);
+static void moveresizekb(const Arg *arg);
+/* static void moveresize(const Arg *arg); */
 
 /* variables */
 static pid_t child_pid = -1;
@@ -1612,6 +1617,57 @@ destroydragicon(struct wl_listener *listener, void *data)
 	free(listener);
 }
 
+static void deckMode(Monitor *m) {
+	Client *c;
+	Client *top = focustop(m);
+	Client *stackVisible = NULL;
+	Client *firstStack = NULL;
+
+	int n = 0, mw, h, i = 0;
+	unsigned int oe = enablegaps, ie = enablegaps;
+
+	wl_list_for_each(c, &clients, link)
+		if(VISIBLEON(c, m) && !c->isfloating && !c->isfullscreen) {
+			if (n == m->nmaster) firstStack = c;
+			if (n >= m->nmaster && c == top) stackVisible = c;
+			n++;
+		}
+	if (n == 0) return;
+	if (!stackVisible) { stackVisible = firstStack; }
+
+	mw = (n > m->nmaster) ? (int)roundf(((float)m->w.width + m->gappiv * (int)ie) * m->mfact) : 
+		m->w.width -2 * m->gappov * (int)oe + m->gappiv * (int)ie;
+	wl_list_for_each(c, &clients, link) {
+		if(!VISIBLEON(c, m) || c->isfloating || c->isfullscreen)
+			continue;
+		if(i < m->nmaster) {
+			h = m->w.height - 2 * m->gappoh * (int)oe;
+			resize(c, (struct wlr_box){
+				.x = m->w.x + m->gappov * (int)oe,
+				.y = m->w.y + m->gappoh * (int)oe,
+				.width = mw - m->gappiv * (int)ie,
+				.height = h}, 0);
+			wlr_scene_node_set_enabled(&c->scene->node, 1);
+		} else {
+			if (c == stackVisible) {	
+			resize(c, (struct wlr_box){
+				.x = m->w.x + mw + m->gappov * (int)oe,
+				.y = m->w.y + m->gappoh * (int)oe,
+				.width = m->w.width - mw -2 *  m->gappiv * (int)ie,
+				.height = m->w.height - 2 * m->gappoh * (int)oe }, 0);
+			wlr_scene_node_set_enabled(&c->scene->node, 1);
+			} else {
+				wlr_scene_node_set_enabled(&c->scene->node,0);
+			}
+		} i++;
+	}
+	
+	(n > m->nmaster) ? 	snprintf(m->ltsymbol, LENGTH(m->ltsymbol), "[D:%d]", n - m->nmaster) :
+				snprintf(m->ltsymbol, LENGTH(m->ltsymbol), "[D]");
+
+
+}
+
 void
 destroyidleinhibitor(struct wl_listener *listener, void *data)
 {
@@ -2593,6 +2649,104 @@ motionrelative(struct wl_listener *listener, void *data)
 	motionnotify(event->time_msec, &event->pointer->base, event->delta_x, event->delta_y,
 			event->unaccel_dx, event->unaccel_dy);
 }
+
+  
+void movestack(const Arg *arg) {
+Client *c = NULL;
+Client *sel = focustop(selmon);
+
+if(!sel || sel->isfloating || !selmon->lt[selmon->seltags]->arrange)
+  return;
+if(arg->i > 0){
+  wl_list_for_each(c, &sel->link, link){
+      if(&c->link != &clients && VISIBLEON(c, selmon) && !c->isfloating)
+	  break;
+  }
+
+  if (&c->link == &clients) {
+      wl_list_for_each(c, &clients, link){
+	  if(VISIBLEON(c, selmon) && !c->isfloating)
+	      break;
+      }
+      if (c == sel)
+	  return;
+      wl_list_remove(&sel->link);
+      wl_list_insert(c->link.prev, &sel->link);
+  } else {
+      if (c == sel)
+	  return;
+      wl_list_remove(&sel->link);
+      wl_list_insert(&c->link, &sel->link);
+  }
+} else {
+  wl_list_for_each_reverse(c, &sel->link, link){
+      if(&c->link != &clients && VISIBLEON(c, selmon) && !c->isfloating)
+	  break;
+  }
+  if (&c->link == &clients) {
+      wl_list_for_each_reverse(c, &clients, link){
+	  if(VISIBLEON(c, selmon) && !c->isfloating)
+	      break;
+      }
+      if(c == sel)
+	  return;
+      wl_list_remove(&sel->link);
+      wl_list_insert(&c->link, &sel->link);
+  } else {
+      if (c == sel)
+	  return;
+      wl_list_remove(&sel->link);
+      wl_list_insert(c->link.prev, &sel->link);
+  }
+}
+arrange(selmon);
+}
+  
+
+void moveresizekb(const Arg *arg) {
+Client *c = focustop(selmon);
+int x = 0;
+int y = 0;
+int w = 0;
+int h = 0;
+int nx = 0;
+int ny = 0;
+int nw = 0;
+int nh = 0;
+char xAbs;
+char yAbs;
+char wAbs;
+char hAbs;
+
+if(!c || !arg || !arg->v || !c->isfloating || c->isfullscreen)
+  return;
+if(sscanf((char *)arg->v, "%d%c %d%c %d%c %d%c", &x, &xAbs, &y, &yAbs, &w, &wAbs, &h, &hAbs) != 8)
+  return;
+nw = (wAbs == 'W') ? w : (int)c->geom.width + w;
+nh = (hAbs == 'H') ? h : (int)c->geom.height + h;
+if (nw < 20) nw = 20;
+if (nh < 20) nh = 20;
+
+nx = (xAbs == 'X') ? x : c->geom.x + x;
+ny = (yAbs == 'Y') ? y : c->geom.y + y;
+
+if (xAbs == 'X') {
+  if (nx < selmon->w.x)
+      nx = selmon->w.x;
+  else if (nx + nw > selmon->w.x + selmon->w.width)
+      nx = selmon->w.x + selmon->w.width - nw;
+}
+
+if (yAbs == 'Y'){
+  if (ny < selmon->w.y)
+      ny = selmon->w.y;
+  else if (ny + nh > selmon->w.y + selmon->w.height)
+      ny = selmon->w.y + selmon->w.height - nh;
+}
+
+resize(c, (struct wlr_box){.x = nx, .y = ny, .width = nw, .height = nh}, 0);
+}
+  
 
 void
 moveresize(const Arg *arg)
