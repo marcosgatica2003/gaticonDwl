@@ -20,6 +20,12 @@ static const char *fonts[]  =   {"Jetbrains Mono:size=10"};
 static const float rootcolor[]  =   COLOR(0x282828ff);
 /* This conforms to the xdg-protocol. Set the alpha to zero to restore the old behavior */
 static const float fullscreen_bg[]         = {0.0f, 0.0f, 0.0f, 1.0f}; /* You can also use glsl colors */
+static const int corner_radius			=	8;
+static const int corner_radius_only_floating 	=	0;
+static const int shadow_sigma			=	20;
+static const float shadow_color[]		=	COLOR(0x00000080);
+static const struct blur_data blur_data      = { .num_passes = 3, .radius = 5, .noise = 0.02f,
+                                                 .brightness = 0.9f, .contrast = 0.9f, .saturation = 1.1f };
 
 static uint32_t colors[][3]     =   {
     [SchemeNorm]    =   { 0x7c6f64ff,   0x222222ff, 0x3c3836ff },
